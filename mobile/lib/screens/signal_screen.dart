@@ -7,6 +7,7 @@ import '../api/api_exception.dart';
 import '../api/gsi_api.dart';
 import '../auth/auth_state.dart';
 import '../models/news_item.dart';
+import '../state/read_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/common.dart';
 import '../widgets/fold.dart';
@@ -28,6 +29,24 @@ class _SignalScreenState extends State<SignalScreen> {
   List<DailyBrief> _briefs = const [];
   String? _error;
   String? _loadedFor;
+  final _scroll = ScrollController();
+  bool _pillDismissed = false;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _toTop() {
+    setState(() => _pillDismissed = true);
+    if (!_scroll.hasClients) return;
+    if (reduceMotion(context)) {
+      _scroll.jumpTo(0);
+    } else {
+      _scroll.animateTo(0, duration: const Duration(milliseconds: 380), curve: const Cubic(.16, 1, .3, 1));
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -42,6 +61,7 @@ class _SignalScreenState extends State<SignalScreen> {
 
   Future<void> _load() async {
     final api = context.read<ApiClient>();
+    final reads = context.read<ReadState>();
     try {
       final results = await Future.wait<dynamic>([
         api.frontPage(),
@@ -54,7 +74,11 @@ class _SignalScreenState extends State<SignalScreen> {
         _items = results[1] as List<NewsItem>;
         _briefs = results[2] as List<DailyBrief>;
         _error = null;
+        _pillDismissed = false;
       });
+      // Looking at the feed counts as a visit; the baseline only moves after
+      // a long enough gap, so a refresh keeps the same "new" set.
+      reads.touchVisit();
       context.read<RadarState>().refresh();
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
@@ -72,7 +96,7 @@ class _SignalScreenState extends State<SignalScreen> {
     if (items == null) {
       return _error != null
           ? ListView(children: [ErrorBlock(text: _error!, onRetry: _load)])
-          : const Center(child: RadarLoading());
+          : ListView(physics: const NeverScrollableScrollPhysics(), children: const [FeedSkeleton()]);
     }
 
     final latest = NewsItem.listFrom(_front['latest']);
@@ -84,13 +108,20 @@ class _SignalScreenState extends State<SignalScreen> {
     );
     // Before the radar has graded anything, show whatever the wire has.
     final pool = items.isNotEmpty ? items : latest;
-    final rest = lead == null ? pool : pool.where((i) => i.id != lead.id).toList();
+    final reads = context.watch<ReadState>();
+    // New since the last visit float to the top of each desk; a thin rule
+    // marks where the stories from before begin.
+    final others = lead == null ? pool : pool.where((i) => i.id != lead.id).toList();
+    final rest = [...others.where(reads.isNew), ...others.where((i) => !reads.isNew(i))];
+    final newCount = {for (final i in [?lead, ...pool]) if (reads.isNew(i)) i.id}.length;
+    final seenFrom = firstSeenPerGroup(rest, reads.isNew);
 
-    return RefreshIndicator(
+    final list = RefreshIndicator(
       color: p.signal,
       backgroundColor: p.surface,
       onRefresh: _load,
       child: ListView(
+        controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
         padding: EdgeInsets.zero,
         children: [
@@ -121,7 +152,9 @@ class _SignalScreenState extends State<SignalScreen> {
                 items: rest,
                 category: (i) => i.category,
                 title: (i) => i.title,
-                itemBuilder: (i, _) => StoryTile(item: i, showCategory: false),
+                itemBuilder: (i, _) => seenFrom.contains(i.id)
+                    ? Column(mainAxisSize: MainAxisSize.min, children: [const _SeenRule(), StoryTile(item: i, showCategory: false)])
+                    : StoryTile(item: i, showCategory: false),
               ),
             Padding(
               padding: const EdgeInsets.all(16),
@@ -135,6 +168,95 @@ class _SignalScreenState extends State<SignalScreen> {
           ],
         ],
       ),
+    );
+
+    final showPill = newCount > 0 && !_pillDismissed;
+    return Stack(children: [
+      list,
+      Positioned(
+        bottom: 16,
+        left: 0,
+        right: 0,
+        child: Center(
+          child: AnimatedSwitcher(
+            duration: reduceMotion(context) ? Duration.zero : const Duration(milliseconds: 220),
+            child: showPill ? _NewPill(count: newCount, onTap: _toTop) : const SizedBox.shrink(),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
+/// IDs of the first already-seen story in each desk that has new ones above
+/// it (grouped the same way TopicGroups groups them).
+@visibleForTesting
+Set<String> firstSeenPerGroup(List<NewsItem> items, bool Function(NewsItem) isNew) {
+  final groups = <String, List<NewsItem>>{};
+  for (final it in items) {
+    groups.putIfAbsent(it.category ?? 'Other', () => []).add(it);
+  }
+  final out = <String>{};
+  for (final g in groups.values) {
+    for (var i = 1; i < g.length; i++) {
+      if (!isNew(g[i]) && isNew(g[i - 1])) {
+        out.add(g[i].id);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
+/// "3 new stories": floats over the feed; tap to go to the top.
+class _NewPill extends StatelessWidget {
+  const _NewPill({required this.count, required this.onTap});
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Semantics(
+      button: true,
+      label: '$count new ${count == 1 ? 'story' : 'stories'} since your last visit. Go to top.',
+      excludeSemantics: true,
+      child: Material(
+        color: p.signal,
+        elevation: 3,
+        shadowColor: Colors.black26,
+        shape: const StadiumBorder(),
+        child: InkWell(
+          onTap: onTap,
+          customBorder: const StadiumBorder(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(Icons.arrow_upward, size: 15, color: p.signalInk),
+              const SizedBox(width: 6),
+              Text('$count new ${count == 1 ? 'story' : 'stories'}', style: display(size: 13, weight: FontWeight.w700, color: p.signalInk)),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The thin rule above the first story from before the last visit.
+class _SeenRule extends StatelessWidget {
+  const _SeenRule();
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
+      child: Row(children: [
+        Text('Before your last visit', style: display(size: 10.5, weight: FontWeight.w700, color: p.signal, letterSpacing: 0.6)),
+        const SizedBox(width: 8),
+        Expanded(child: Container(height: 1, color: p.signal.withValues(alpha: 0.45))),
+      ]),
     );
   }
 }

@@ -110,10 +110,8 @@ class _FeedListState extends State<FeedList> {
                 }
                 if (showEmpty) return EmptyState(title: 'Nothing here yet', body: widget.emptyText);
                 if (_loading) {
-                  return Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Center(child: CircularProgressIndicator(color: p.signal)),
-                  );
+                  // First page: a screenful of placeholder tiles; later pages: two.
+                  return FeedSkeleton(lead: false, tiles: _items.isEmpty ? 6 : 2);
                 }
                 return const SizedBox(height: 32);
               }

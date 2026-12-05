@@ -6,6 +6,7 @@ import 'app.dart';
 import 'auth/auth_state.dart';
 import 'push/push_service.dart';
 import 'state/alerts_state.dart';
+import 'state/read_state.dart';
 import 'theme/app_theme.dart';
 import 'widgets/breaking_ticker.dart';
 import 'widgets/radar_strip.dart';
@@ -20,6 +21,7 @@ void main() {
   final radar = RadarState(api)..start();
   final breaking = BreakingState(api)..start();
   final alerts = AlertsState(api)..start();
+  final reads = ReadState()..start();
 
   runApp(
     MultiProvider(
@@ -31,6 +33,7 @@ void main() {
         ChangeNotifierProvider.value(value: radar),
         ChangeNotifierProvider.value(value: breaking),
         ChangeNotifierProvider.value(value: alerts),
+        ChangeNotifierProvider.value(value: reads),
       ],
       child: GsinApp(auth: auth, push: push, theme: theme, breaking: breaking, alerts: alerts),
     ),

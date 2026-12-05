@@ -12,6 +12,7 @@ import '../config.dart' show webBaseUrl;
 import '../models/comment.dart';
 import '../models/news_item.dart';
 import '../state/comments_state.dart';
+import '../state/read_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/comment_tile.dart';
 import '../widgets/common.dart';
@@ -39,6 +40,8 @@ class _StoryScreenState extends State<StoryScreen> {
   void initState() {
     super.initState();
     _item = widget.preview;
+    final preview = widget.preview;
+    if (preview != null) context.read<ReadState>().markRead(preview.id);
     _load();
   }
 
@@ -48,6 +51,7 @@ class _StoryScreenState extends State<StoryScreen> {
       final data = await api.get('/news/${Uri.encodeComponent(widget.ref)}');
       if (!mounted) return;
       final item = NewsItem.fromJson(data['item'] as Map<String, dynamic>);
+      context.read<ReadState>().markRead(item.id);
       setState(() {
         _item = item;
         _related = NewsItem.listFrom(data['related']);
@@ -94,7 +98,7 @@ class _StoryScreenState extends State<StoryScreen> {
     if (item == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: _error != null ? EmptyState(title: 'Story not found', body: _error!) : const Center(child: RadarLoading(text: 'Opening the story…')),
+        body: _error != null ? EmptyState(title: 'Story not found', body: _error!) : ListView(children: const [StorySkeleton()]),
       );
     }
     final auth = context.watch<AuthState>();
@@ -157,7 +161,9 @@ class _StoryBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final body = reading(size: 16, color: p.ink, height: 1.6);
+    final reads = context.watch<ReadState>();
+    final k = reads.textScale;
+    final body = reading(size: 16 * k, color: p.ink, height: 1.6);
     final dek = item.headline != null && item.headline!.isNotEmpty && item.headline != item.title ? item.headline : null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -172,16 +178,21 @@ class _StoryBody extends StatelessWidget {
           Text(item.title, style: display(size: 26, weight: FontWeight.w700, color: p.ink, height: 1.12, letterSpacing: -0.3)),
           if (dek != null) ...[
             const SizedBox(height: 10),
-            Text(dek, style: reading(size: 16.5, color: p.ink2, height: 1.4)),
+            Text(dek, style: reading(size: 16.5 * k, color: p.ink2, height: 1.4)),
           ],
           const SizedBox(height: 12),
           Text(
             '${item.author != null ? '${item.author}, ' : ''}${item.source}   ·   ${timeAgo(item.published)}',
             style: reading(size: 13, color: p.slate),
           ),
+          const SizedBox(height: 4),
+          Row(children: [
+            Expanded(child: Text('${storyReadingMinutes(item)} min read', style: reading(size: 13, color: p.slate))),
+            _TextSizeControl(state: reads),
+          ]),
           if (item.industryLine != null && item.industryLine!.isNotEmpty) ...[
             const SizedBox(height: 6),
-            PlainEnglish(text: item.industryLine!),
+            PlainEnglish(text: item.industryLine!, textScale: k),
           ],
           if (isSafeHttpUrl(item.imageUrl)) ...[const SizedBox(height: 18), StoryImage(url: item.imageUrl)],
           if (item.summary != null && item.summary!.isNotEmpty) ...[
@@ -203,15 +214,15 @@ class _StoryBody extends StatelessWidget {
           if (item.whatIsNew != null && item.whatIsNew!.isNotEmpty) ...[
             const SizedBox(height: 14),
             Text.rich(TextSpan(children: [
-              TextSpan(text: 'What is new. ', style: reading(size: 15, color: p.ink, weight: FontWeight.w600, height: 1.5)),
-              TextSpan(text: item.whatIsNew, style: reading(size: 15, color: p.ink2, height: 1.5)),
+              TextSpan(text: 'What is new. ', style: reading(size: 15 * k, color: p.ink, weight: FontWeight.w600, height: 1.5)),
+              TextSpan(text: item.whatIsNew, style: reading(size: 15 * k, color: p.ink2, height: 1.5)),
             ])),
           ],
           if (item.whoCares != null && item.whoCares!.isNotEmpty) ...[
             const SizedBox(height: 10),
             Text.rich(TextSpan(children: [
-              TextSpan(text: 'Who this affects. ', style: reading(size: 15, color: p.ink, weight: FontWeight.w600, height: 1.5)),
-              TextSpan(text: item.whoCares, style: reading(size: 15, color: p.ink2, height: 1.5)),
+              TextSpan(text: 'Who this affects. ', style: reading(size: 15 * k, color: p.ink, weight: FontWeight.w600, height: 1.5)),
+              TextSpan(text: item.whoCares, style: reading(size: 15 * k, color: p.ink2, height: 1.5)),
             ])),
           ],
           const SizedBox(height: 18),
@@ -254,6 +265,40 @@ class _StoryBody extends StatelessWidget {
           ],
         ],
       ),
+    );
+  }
+}
+
+/// A− / A+ for the story text. The size is kept on the device.
+class _TextSizeControl extends StatelessWidget {
+  const _TextSizeControl({required this.state});
+  final ReadState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    Widget button(String label, String tip, bool enabled, int delta, double size) => Semantics(
+          button: true,
+          enabled: enabled,
+          label: tip,
+          excludeSemantics: true,
+          child: InkWell(
+            onTap: enabled ? () => state.setTextStep(state.textStep + delta) : null,
+            borderRadius: BorderRadius.circular(6),
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 36),
+              alignment: Alignment.center,
+              child: Text(label, style: display(size: size, weight: FontWeight.w700, color: enabled ? p.ink : p.lineStrong)),
+            ),
+          ),
+        );
+    return Container(
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(8), border: Border.all(color: p.line)),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        button('A−', 'Smaller text', state.canShrink, -1, 13),
+        Container(width: 1, height: 20, color: p.line),
+        button('A+', 'Larger text', state.canGrow, 1, 16),
+      ]),
     );
   }
 }

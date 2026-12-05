@@ -3,10 +3,12 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../brand.dart';
 import '../models/news_item.dart';
+import '../state/read_state.dart';
 import '../theme/app_theme.dart';
 
 // ---------------------------------------------------------------------------
@@ -457,6 +459,222 @@ class _MiniRadarPainter extends CustomPainter {
 }
 
 // ---------------------------------------------------------------------------
+// Skeletons
+
+/// Placeholder blocks shaped like the content they stand in for. A slow pulse
+/// runs under them; it stops when the system asks for reduced motion.
+class Skeleton extends StatefulWidget {
+  const Skeleton({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<Skeleton> createState() => _SkeletonState();
+}
+
+class _SkeletonState extends State<Skeleton> with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (reduceMotion(context)) {
+      _pulse.stop();
+      _pulse.value = 1;
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: 'Loading',
+      child: ExcludeSemantics(
+        child: FadeTransition(
+          opacity: _pulse.drive(Tween(begin: 0.55, end: 1.0).chain(CurveTween(curve: Curves.easeInOut))),
+          child: widget.child,
+        ),
+      ),
+    );
+  }
+}
+
+/// One grey bar. [width] null fills the row; a fraction under 1 is a share of it.
+class SkeletonBar extends StatelessWidget {
+  const SkeletonBar({super.key, this.width, this.height = 12, this.radius = 4, this.bottom = 8});
+  final double? width;
+  final double height;
+  final double radius;
+  final double bottom;
+
+  @override
+  Widget build(BuildContext context) {
+    final bar = Container(
+      height: height,
+      margin: EdgeInsets.only(bottom: bottom),
+      decoration: BoxDecoration(color: context.palette.line, borderRadius: BorderRadius.circular(radius)),
+    );
+    final w = width;
+    if (w == null) return bar;
+    if (w <= 1) return FractionallySizedBox(alignment: Alignment.centerLeft, widthFactor: w, child: bar);
+    return SizedBox(width: w, child: bar);
+  }
+}
+
+/// Stands in for a [StoryTile]: rail, two headline lines, a dek line, meta.
+class StoryTileSkeleton extends StatelessWidget {
+  const StoryTileSkeleton({super.key, this.thumb = true});
+  final bool thumb;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 14, 16, 14),
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: p.line), left: BorderSide(color: p.line, width: 3))),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SkeletonBar(height: 16, bottom: 6),
+            SkeletonBar(width: 0.7, height: 16, bottom: 10),
+            SkeletonBar(width: 0.9, height: 11, bottom: 10),
+            SkeletonBar(width: 0.45, height: 10, bottom: 0),
+          ]),
+        ),
+        if (thumb) ...[
+          const SizedBox(width: 12),
+          Container(width: 84, height: 84, decoration: BoxDecoration(color: p.line, borderRadius: BorderRadius.circular(6))),
+        ],
+      ]),
+    );
+  }
+}
+
+/// The News tab while it loads: topic pills, the lead story, then tiles.
+class FeedSkeleton extends StatelessWidget {
+  const FeedSkeleton({super.key, this.lead = true, this.tiles = 5});
+  final bool lead;
+  final int tiles;
+
+  @override
+  Widget build(BuildContext context) {
+    return Skeleton(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (lead) ...[
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+            child: Row(children: [
+              SkeletonBar(width: 40, height: 26, bottom: 0),
+              SizedBox(width: 6),
+              SkeletonBar(width: 64, height: 26, bottom: 0),
+              SizedBox(width: 6),
+              SkeletonBar(width: 56, height: 26, bottom: 0),
+              SizedBox(width: 6),
+              SkeletonBar(width: 72, height: 26, bottom: 0),
+            ]),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 16, 16, 18),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SkeletonBar(height: 26, bottom: 8),
+              SkeletonBar(width: 0.8, height: 26, bottom: 14),
+              SkeletonBar(height: 13, bottom: 6),
+              SkeletonBar(width: 0.6, height: 13, bottom: 14),
+              SkeletonBar(width: 0.4, height: 10, bottom: 16),
+              Row(children: [
+                SkeletonBar(width: 130, height: 40, radius: 20, bottom: 0),
+                SizedBox(width: 8),
+                SkeletonBar(width: 150, height: 40, radius: 20, bottom: 0),
+              ]),
+            ]),
+          ),
+        ],
+        for (var i = 0; i < tiles; i++) StoryTileSkeleton(thumb: i.isEven),
+      ]),
+    );
+  }
+}
+
+/// The story screen while it loads: chips, headline, meta, image, body.
+class StorySkeleton extends StatelessWidget {
+  const StorySkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Skeleton(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Row(children: [
+            SkeletonBar(width: 70, height: 22, bottom: 0),
+            SizedBox(width: 8),
+            SkeletonBar(width: 90, height: 22, bottom: 0),
+          ]),
+          const SizedBox(height: 14),
+          const SkeletonBar(height: 26, bottom: 8),
+          const SkeletonBar(height: 26, bottom: 8),
+          const SkeletonBar(width: 0.55, height: 26, bottom: 14),
+          const SkeletonBar(width: 0.5, height: 11, bottom: 18),
+          AspectRatio(
+            aspectRatio: 16 / 9,
+            child: Container(decoration: BoxDecoration(color: p.line, borderRadius: BorderRadius.circular(10))),
+          ),
+          const SizedBox(height: 18),
+          for (final w in const [1.0, 1.0, 0.92, 1.0, 0.7]) SkeletonBar(width: w, height: 14, bottom: 10),
+          const SizedBox(height: 12),
+          for (final w in const [1.0, 0.95, 0.6]) SkeletonBar(width: w, height: 14, bottom: 10),
+        ]),
+      ),
+    );
+  }
+}
+
+/// A brief while it loads: the cover card, then three folded sections.
+class BriefSkeleton extends StatelessWidget {
+  const BriefSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Skeleton(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(
+          margin: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.line)),
+          child: const Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SkeletonBar(width: 120, height: 10, bottom: 10),
+            SkeletonBar(width: 0.6, height: 22, bottom: 8),
+            SkeletonBar(width: 0.75, height: 10, bottom: 18),
+            SkeletonBar(height: 15, bottom: 8),
+            SkeletonBar(height: 15, bottom: 8),
+            SkeletonBar(width: 0.8, height: 15, bottom: 16),
+            SkeletonBar(width: 0.9, height: 12, bottom: 8),
+            SkeletonBar(width: 0.85, height: 12, bottom: 8),
+            SkeletonBar(width: 0.7, height: 12, bottom: 0),
+          ]),
+        ),
+        const SizedBox(height: 16),
+        for (var i = 0; i < 3; i++)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            decoration: BoxDecoration(border: Border(top: BorderSide(color: p.line))),
+            child: SkeletonBar(width: i.isEven ? 0.5 : 0.4, height: 15, bottom: 0),
+          ),
+      ]),
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Stories
 
 class StoryImage extends StatelessWidget {
@@ -500,6 +718,7 @@ class StoryMeta extends StatelessWidget {
           if (showCategory && item.category != null) Text(domainShort(item.category), style: small.copyWith(color: p.ink2)),
           Text(item.source, style: small.copyWith(color: p.ink2, fontWeight: FontWeight.w500)),
           Text(timeAgo(item.published), style: small),
+          Text('${storyReadingMinutes(item)} min read', style: small),
           if (item.commentCount > 0) Text('${item.commentCount} comment${item.commentCount == 1 ? '' : 's'}', style: small),
         ]),
       ),
@@ -521,13 +740,14 @@ class LeadStory extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.palette;
     final dek = item.impact ?? item.headline ?? item.summary;
+    final read = context.select<ReadState, bool>((r) => r.isRead(item.id));
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (item.tier == 1 && (item.graded || item.urgent)) ...[const TierChip(1, long: true), const SizedBox(height: 12)],
         InkWell(
           onTap: () => openStory(context, item),
-          child: Text(item.title, style: display(size: 27, weight: FontWeight.w700, color: p.ink, height: 1.12, letterSpacing: -0.4)),
+          child: Text(item.title, style: display(size: 27, weight: FontWeight.w700, color: read ? p.slate : p.ink, height: 1.12, letterSpacing: -0.4)),
         ),
         if (dek != null && dek.isNotEmpty) ...[
           const SizedBox(height: 10),
@@ -555,8 +775,9 @@ class LeadStory extends StatelessWidget {
 
 /// "In plain English": the industry line, gold-labelled.
 class PlainEnglish extends StatelessWidget {
-  const PlainEnglish({super.key, required this.text});
+  const PlainEnglish({super.key, required this.text, this.textScale = 1});
   final String text;
+  final double textScale;
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
@@ -569,7 +790,7 @@ class PlainEnglish extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('✦  IN PLAIN ENGLISH', style: display(size: 10, weight: FontWeight.w700, color: p.gold, letterSpacing: 1.2)),
         const SizedBox(height: 5),
-        Text(text, style: reading(size: 14.5, color: p.ink, height: 1.45)),
+        Text(text, style: reading(size: 14.5 * textScale, color: p.ink, height: 1.45)),
       ]),
     );
   }
@@ -588,6 +809,8 @@ class StoryTile extends StatelessWidget {
     final p = context.palette;
     final hasThumb = !compact && isSafeHttpUrl(item.imageUrl);
     final rail = item.tier <= 2 ? p.tierColor(item.tier) : (item.tier == 3 ? p.lineStrong : p.line);
+    // Opened stories fade back so the unread ones stand out.
+    final read = context.select<ReadState, bool>((r) => r.isRead(item.id));
     return InkWell(
       onTap: () => openStory(context, item),
       child: Container(
@@ -603,10 +826,10 @@ class StoryTile extends StatelessWidget {
                 const SizedBox(height: 8),
               ],
               Text(item.title,
-                  style: display(size: compact ? 15 : 16.5, weight: FontWeight.w600, color: p.ink, height: 1.22)),
+                  style: display(size: compact ? 15 : 16.5, weight: FontWeight.w600, color: read ? p.slate : p.ink, height: 1.22)),
               if (!compact && item.dek != null) ...[
                 const SizedBox(height: 5),
-                Text(item.dek!, maxLines: 2, overflow: TextOverflow.ellipsis, style: reading(size: 14, color: p.ink2, height: 1.4)),
+                Text(item.dek!, maxLines: 2, overflow: TextOverflow.ellipsis, style: reading(size: 14, color: read ? p.slate : p.ink2, height: 1.4)),
               ],
               const SizedBox(height: 8),
               StoryMeta(item: item, showCategory: showCategory, showSignal: false),
