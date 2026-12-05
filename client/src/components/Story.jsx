@@ -4,18 +4,22 @@ import AdSlot from './AdSlot';
 import { categoryMeta } from '../brand';
 import { storyPath, timeAgo } from '../format';
 import { isSafeHttpUrl } from '../url';
+import { isNewSince, isRead, readingMinutes } from '../readState';
 
 const isBreaking = (item) => item.urgencyTier === 1 || item.urgent;
 
 // One line under every headline: breaking flag, desk, source, age, comments.
-function Meta({ item, showCategory = true }) {
+function Meta({ item, showCategory = true, isNew = false }) {
   const desk = showCategory && item.category ? categoryMeta(item.category) : null;
+  const mins = readingMinutes(item);
   return (
     <div className="meta">
+      {isNew && <span className="flag-new">New</span>}
       {isBreaking(item) && <span className="flag-breaking">Breaking</span>}
       {desk && <span className="meta-desk"><span className="cat-dot" style={{ background: desk.hue }} aria-hidden="true" />{desk.short}</span>}
       <span className="meta-source">{item.source}</span>
       <time dateTime={item.published}>{timeAgo(item.published)}</time>
+      {mins >= 2 && <span className="meta-read">{mins} min read</span>}
       {item.commentCount > 0 && <span className="meta-comments">{item.commentCount} comment{item.commentCount === 1 ? '' : 's'}</span>}
     </div>
   );
@@ -46,16 +50,20 @@ export function StoryLead({ item }) {
 }
 
 // Standard row in a list: tier rail, headline, impact, one meta line.
-export function StoryRow({ item, showCategory = true, compact = false }) {
+// Stories already opened in this browser are dimmed; newSince marks newer ones.
+export function StoryRow({ item, showCategory = true, compact = false, newSince = null }) {
   const tier = item.urgencyTier || (item.urgent ? 1 : 3);
+  const read = isRead(item._id);
+  const isNew = !read && isNewSince(item, newSince);
   return (
-    <article className={`row t${tier}${compact ? ' row--compact' : ''}`}>
+    <article className={`row t${tier}${compact ? ' row--compact' : ''}${read ? ' is-read' : ''}`}>
       <div className="row-text">
         <h3 className="row-title">
           <Link to={storyPath(item)}>{item.title}</Link>
+          {read && <span className="sr-only"> (read)</span>}
         </h3>
         {!compact && (item.impact || item.headline || item.summary) && <p className="row-dek">{item.impact || item.headline || item.summary}</p>}
-        <Meta item={item} showCategory={showCategory} />
+        <Meta item={item} showCategory={showCategory} isNew={isNew} />
       </div>
       {!compact && item.imageUrl && (
         <Link to={storyPath(item)} className="row-thumb" tabIndex={-1} aria-hidden="true">

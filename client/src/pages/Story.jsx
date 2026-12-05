@@ -11,6 +11,8 @@ import { StoryRow } from '../components/Story';
 import { longDate, storyPath, timeAgo } from '../format';
 import { isSafeHttpUrl } from '../url';
 import { useDocumentTitle } from './Home';
+import { SkeletonStory } from '../components/Skeleton';
+import { TEXT_SIZES, markRead, readingMinutes, saveTextSize, textSize } from '../readState';
 
 export default function Story() {
   const { slug } = useParams();
@@ -18,6 +20,7 @@ export default function Story() {
   const [data, setData] = useState(null);
   const [captures, setCaptures] = useState([]);
   const [error, setError] = useState('');
+  const [size, setSize] = useState(textSize);
   useDocumentTitle(data?.item ? `${data.item.title} — ${BRAND.name}` : BRAND.name, {
     description: data?.item ? (data.item.impact || data.item.summary || data.item.headline) : undefined,
     image: data?.item?.imageUrl && isSafeHttpUrl(data.item.imageUrl) ? data.item.imageUrl : undefined,
@@ -32,6 +35,7 @@ export default function Story() {
     api(`/news/${encodeURIComponent(slug)}`)
       .then((d) => {
         setData(d);
+        markRead(d.item?._id);
         if (d.item?.storyKey) api(`/news/story/${encodeURIComponent(d.item.storyKey)}`).then((g) => setCaptures((g.captures || []).filter((c) => c._id !== d.item._id))).catch(() => {});
       })
       .catch((e) => setError(e.status === 404 ? 'This story is no longer available.' : e.message));
@@ -39,8 +43,16 @@ export default function Story() {
   }, [slug, user?.id]);
 
   if (error) return <div className="shell"><div className="empty"><h1>Story not found</h1><p>{error}</p><Link to="/news" className="btn primary sm">Back to the news</Link></div></div>;
-  if (!data) return <div className="center muted">Opening the story…</div>;
+  if (!data) return <SkeletonStory label="Opening the story" />;
   const { item, related } = data;
+  const mins = readingMinutes(item);
+  const step = TEXT_SIZES.indexOf(size);
+  const resize = (dir) => {
+    const next = TEXT_SIZES[step + dir];
+    if (next == null) return;
+    setSize(next);
+    saveTextSize(next);
+  };
   const hasSource = isSafeHttpUrl(item.url);
   const graded = item.urgencyTier != null;
 
@@ -57,17 +69,22 @@ export default function Story() {
           <div className="story-byline">
             <span>{item.author ? `${item.author}, ` : ''}{item.source}</span>
             <time dateTime={item.published}>{longDate(item.published)}</time>
+            {mins > 0 && <span>{mins} min read</span>}
           </div>
           <div className="story-actions">
             {hasSource && <a className="btn primary sm" href={item.url} target="_blank" rel="noopener noreferrer">Read the original source ↗</a>}
             <BookmarkButton key={item._id} id={item._id} initial={!!item.bookmarked} />
             <ShareButton path={storyPath(item)} title={item.title} />
+            <div className="text-size" role="group" aria-label="Text size">
+              <button type="button" onClick={() => resize(-1)} disabled={step <= 0} aria-label="Smaller text">A−</button>
+              <button type="button" onClick={() => resize(1)} disabled={step >= TEXT_SIZES.length - 1} aria-label="Larger text">A+</button>
+            </div>
           </div>
         </header>
 
         {item.imageUrl && <figure className="story-media"><img src={item.imageUrl} alt="" /></figure>}
 
-        <div className="story-body">
+        <div className="story-body" style={{ '--story-size': `${size}px` }}>
           {item.impact && <p className="story-summary">{item.impact}</p>}
           {item.summary && item.summary !== item.impact && <p className="story-summary">{item.summary}</p>}
           {item.industryLine && (

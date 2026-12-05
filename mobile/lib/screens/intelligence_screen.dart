@@ -143,7 +143,7 @@ class _IntelligenceScreenState extends State<IntelligenceScreen> {
             ]),
           ),
           if (_loading && brief == null)
-            const RadarLoading(text: 'Opening the brief…')
+            const BriefSkeleton()
           else if (_error != null)
             ErrorBlock(text: _error!, onRetry: _load)
           else if (_empty || brief == null)

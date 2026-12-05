@@ -8,6 +8,7 @@ import BriefCalendar from '../components/BriefCalendar';
 import { Fold, TopicGroups } from '../components/Fold';
 import { useDocumentTitle } from './Home';
 import { STATIC_PAGES, briefPage } from '../seoRoutes';
+import { SkeletonBlock } from '../components/Skeleton';
 
 const isEvening = (b) => b?.briefType === 'evening';
 const statusLabel = (s) => String(s || 'pending').replace(/_/g, ' ');
@@ -60,7 +61,7 @@ export default function Intelligence() {
       </header>
 
       {error && <div className="alert">{error}</div>}
-      {brief === undefined && <div className="center muted">Loading the brief…</div>}
+      {brief === undefined && <SkeletonBlock label="Loading the brief" lines={10} />}
       {brief === null && !error && <div className="empty"><h2>No brief yet</h2><p>The first Morning Briefing goes out at 6:50 AM Pacific; the Evening Daily Brief at 5:25 PM.</p></div>}
       {brief && <BriefBody brief={brief} />}
     </div>
