@@ -5,6 +5,7 @@ import { BRAND, categoryFromSlug, categoryMeta } from '../brand';
 import { StoryList } from '../components/Story';
 import { TopicBar, useDocumentTitle } from './Home';
 import { STATIC_PAGES, topicPage } from '../seoRoutes';
+import { SkeletonRows } from '../components/Skeleton';
 
 const SORTS = [
   { key: 'signal', label: 'Strongest signal' },
@@ -55,7 +56,7 @@ export function FeedPage({ title, intro, query, topics = false }) {
         </div>
       </header>
       {error && <div className="alert">{error}</div>}
-      {!data ? <div className="center muted">Loading…</div> : (
+      {!data ? <div role="status" aria-label="Loading stories"><SkeletonRows count={8} /></div> : (
         <>
           <StoryList items={data.items} empty="No stories match yet. Try a broader search." adEvery={8} />
           {data.pagination.totalPages > 1 && (

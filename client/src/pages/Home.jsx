@@ -5,6 +5,8 @@ import { useAuth } from '../auth/AuthContext';
 import { BRAND, CATEGORIES } from '../brand';
 import { StoryLead, StoryList } from '../components/Story';
 import { TopicGroups } from '../components/Fold';
+import { SkeletonFront } from '../components/Skeleton';
+import { isNewSince, isRead, visitBaseline } from '../readState';
 import { storyPath } from '../format';
 import { useSeo } from '../seo';
 import { STATIC_PAGES } from '../seoRoutes';
@@ -28,6 +30,8 @@ export default function Home() {
   const [feed, setFeed] = useState([]);
   const [brief, setBrief] = useState(null);
   const [error, setError] = useState('');
+  const [since] = useState(visitBaseline);
+  const [onlyNew, setOnlyNew] = useState(false);
   useDocumentTitle(STATIC_PAGES['/news'].title, { description: STATIC_PAGES['/news'].description });
 
   useEffect(() => {
@@ -37,11 +41,13 @@ export default function Home() {
   }, [user?.id]);
 
   if (error) return <div className="shell"><div className="alert">{error}</div></div>;
-  if (!data) return <div className="center muted">Sweeping the radar…</div>;
+  if (!data) return <SkeletonFront label="Sweeping the radar" />;
 
   const lead = pickLead(data);
   const pool = feed.length ? feed : data.latest;
   const rest = pool.filter((i) => i._id !== lead?._id);
+  const fresh = rest.filter((i) => isNewSince(i, since) && !isRead(i._id));
+  const shown = onlyNew && fresh.length ? fresh : rest;
 
   return (
     <div className="shell">
@@ -57,7 +63,16 @@ export default function Home() {
           <div className="front">
             <section className="front-main" aria-labelledby="latest-h">
               <h2 id="latest-h" className="section-h">By topic <small>the last seven days, strongest first</small></h2>
-              <TopicGroups items={rest} render={(xs) => <StoryList items={xs} showCategory={false} />} />
+              {fresh.length > 0 && (
+                <div className="new-since" role="status">
+                  <span className="flag-new">{fresh.length} new</span>
+                  <span>since your last visit</span>
+                  <button type="button" className="link-btn" aria-pressed={onlyNew} onClick={() => setOnlyNew((v) => !v)}>
+                    {onlyNew ? 'Show everything' : 'Show only new'}
+                  </button>
+                </div>
+              )}
+              <TopicGroups key={onlyNew ? 'new' : 'all'} allOpen={onlyNew} items={shown} render={(xs) => <StoryList items={xs} showCategory={false} newSince={since} />} />
               <Link to="/search" className="more-link">Browse all stories</Link>
             </section>
 

@@ -46,7 +46,7 @@ function Group({ name, items, render, defaultOpen }) {
 
 // Items grouped by desk, busiest desk first and open; the rest closed with a teaser.
 // `render` receives one group's visible items and returns their list.
-export function TopicGroups({ items, render }) {
+export function TopicGroups({ items, render, allOpen = false }) {
   const groups = new Map();
   for (const it of items) {
     const key = it.category || 'Other';
@@ -56,7 +56,7 @@ export function TopicGroups({ items, render }) {
   const sorted = [...groups.entries()].sort((a, b) => b[1].length - a[1].length);
   return (
     <div className="folds">
-      {sorted.map(([name, xs], n) => <Group key={name} name={name} items={xs} render={render} defaultOpen={n === 0} />)}
+      {sorted.map(([name, xs], n) => <Group key={name} name={name} items={xs} render={render} defaultOpen={allOpen || n === 0} />)}
     </div>
   );
 }
