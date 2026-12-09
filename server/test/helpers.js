@@ -4,6 +4,9 @@
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'integration-test-secret';
 process.env.API_KEY = process.env.API_KEY || 'test-api-key';
 process.env.CLIENT_URL = process.env.CLIENT_URL || 'https://news.example.com';
+// The samples carry fixed October 2026 dates; keep them inside the feed window.
+// attribution.integration.test.js sets 90 to test the real window.
+process.env.FEED_MAX_AGE_DAYS = process.env.FEED_MAX_AGE_DAYS || '36500';
 
 const express = require('express');
 const cookieParser = require('cookie-parser');

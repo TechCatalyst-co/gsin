@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom';
 import { Fragment } from 'react';
 import AdSlot from './AdSlot';
 import { categoryMeta } from '../brand';
-import { storyPath, timeAgo } from '../format';
+import { publisherOf, storyPath, timeAgo } from '../format';
 import { isSafeHttpUrl } from '../url';
 import { isNewSince, isRead, readingMinutes } from '../readState';
 
@@ -17,7 +17,7 @@ function Meta({ item, showCategory = true, isNew = false }) {
       {isNew && <span className="flag-new">New</span>}
       {isBreaking(item) && <span className="flag-breaking">Breaking</span>}
       {desk && <span className="meta-desk"><span className="cat-dot" style={{ background: desk.hue }} aria-hidden="true" />{desk.short}</span>}
-      <span className="meta-source">{item.source}</span>
+      <span className="meta-source">{publisherOf(item)}</span>
       <time dateTime={item.published}>{timeAgo(item.published)}</time>
       {mins >= 2 && <span className="meta-read">{mins} min read</span>}
       {item.commentCount > 0 && <span className="meta-comments">{item.commentCount} comment{item.commentCount === 1 ? '' : 's'}</span>}

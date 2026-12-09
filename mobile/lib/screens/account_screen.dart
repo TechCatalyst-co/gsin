@@ -85,13 +85,19 @@ class AccountScreen extends StatelessWidget {
 
     final footer = [
       const SizedBox(height: 24),
+      ListTile(
+        title: const Text('Contact us'),
+        subtitle: const Text(Brand.supportEmail),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => context.push('/contact'),
+      ),
       ListTile(title: const Text('Privacy'), trailing: const Icon(Icons.open_in_new, size: 18), onTap: () => openExternal('$webBaseUrl/privacy')),
       ListTile(title: const Text('Terms'), trailing: const Icon(Icons.open_in_new, size: 18), onTap: () => openExternal('$webBaseUrl/terms')),
       ListTile(title: const Text('How stories are graded'), trailing: const Icon(Icons.open_in_new, size: 18), onTap: () => openExternal('$webBaseUrl/about')),
       Padding(
         padding: const EdgeInsets.all(16),
         child: Text(
-          '${Brand.name} is free to read. The radar sweeps ${Brand.sourceCount} primary sources every 30 minutes and grades every story against a strict rubric; analysis and forecasts are labelled as such. $appVersionLabel.',
+          '${Brand.name} is free to read and published by ${Brand.operatorName} (d/b/a ${Brand.operatorDba}). The radar sweeps ${Brand.sourceCount} primary sources every 30 minutes and grades every story against a strict rubric; analysis and forecasts are labelled as such. $appVersionLabel.',
           style: reading(size: 12.5, color: p.slate, height: 1.4),
         ),
       ),

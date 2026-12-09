@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { BRAND, TIER_MEANING, TIER_NAME } from '../brand';
+import { BRAND, OPERATOR, TIER_MEANING, TIER_NAME } from '../brand';
 import { LabelChip } from '../components/Chips';
 import { useDocumentTitle } from './Home';
 import { STATIC_PAGES } from '../seoRoutes';
@@ -27,6 +27,10 @@ export default function About() {
       <section className="intel-section">
         <h2>Two briefs a day</h2>
         <p>The Morning Briefing at 6:50 AM Pacific consolidates the last 24 hours. The Evening Daily Brief at 5:25 PM is written by an analyst agent in three stages, grades its own forecasts, and is audited for unsupported claims before it goes out. Both are free, here and by email. <Link to="/intelligence">Read today’s</Link>.</p>
+      </section>
+      <section className="intel-section">
+        <h2>Publisher and contact</h2>
+        <p>{BRAND.name} is published by {OPERATOR.name} (d/b/a {OPERATOR.dba}). Every story credits and links its original publisher. Questions, corrections or source requests: <a href={`mailto:${BRAND.supportEmail}`}>{BRAND.supportEmail}</a>, or see the <Link to="/contact">contact page</Link>.</p>
       </section>
     </div>
   );

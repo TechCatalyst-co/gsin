@@ -12,6 +12,7 @@ import Story from './pages/Story';
 import Intelligence from './pages/Intelligence';
 import Watchlist from './pages/Watchlist';
 import About from './pages/About';
+import Contact from './pages/Contact';
 import BootScreen from './components/BootScreen';
 import { RouteSeo } from './seo';
 import { Research } from './pages/Topic';
@@ -53,6 +54,7 @@ export default function App() {
             <Route path="/intelligence/:date/:type" element={<Intelligence />} />
             <Route path="/watchlist" element={<Watchlist />} />
             <Route path="/about" element={<About />} />
+            <Route path="/contact" element={<Contact />} />
             <Route path="/brief" element={<Navigate to="/intelligence" replace />} />
             <Route path="/register" element={<Register />} />
             <Route path="/login" element={<Login />} />

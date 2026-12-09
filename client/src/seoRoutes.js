@@ -33,6 +33,7 @@ export const STATIC_PAGES = {
     description: 'How the radar sweeps primary sources, grades every AI story into Breaking, Signal, Briefing and Logged tiers, scores its signal, and how editors curate the result.',
     heading: 'How it works',
   },
+  '/contact': { title: `Contact us — ${BRAND.name}`, description: `How to reach the publisher of ${BRAND.name}: corrections, source requests, account help and feedback.`, heading: 'Contact us' },
   '/terms': { title: `Terms of Service — ${BRAND.name}`, description: `The terms for using ${BRAND.name} on the web and in the app.`, heading: 'Terms of Service' },
   '/privacy': { title: `Privacy Policy — ${BRAND.name}`, description: `How ${BRAND.name} collects, uses and protects reader data.`, heading: 'Privacy Policy' },
 };

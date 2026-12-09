@@ -63,12 +63,12 @@ const breadcrumbs = (trail) => ({
 });
 
 const siteNav = () => `<nav aria-label="Sections"><ul>
-<li><a href="/news">Latest AI news</a></li><li><a href="/intelligence">Daily Briefs</a></li><li><a href="/research">Research</a></li><li><a href="/watchlist">Watchlist</a></li><li><a href="/about">How it works</a></li>
+<li><a href="/news">Latest AI news</a></li><li><a href="/intelligence">Daily Briefs</a></li><li><a href="/research">Research</a></li><li><a href="/watchlist">Watchlist</a></li><li><a href="/about">How it works</a></li><li><a href="/contact">Contact us</a></li>
 ${CATEGORIES.map((c) => `<li><a href="/topic/${c.slug}">${esc(c.name)}</a></li>`).join('')}
 </ul></nav>`;
 
 const storyList = (items = []) => `<ol>${items.map((i) => `<li><article><h3><a href="${storyHref(i)}">${esc(i.title)}</a></h3>
-<p>${esc(i.source || '')}${i.published ? ` · <time datetime="${iso(i.published)}">${day(i.published)}</time>` : ''}${i.category ? ` · ${esc(i.category)}` : ''}${i.urgencyTier ? ` · ${esc(TIER_NAME[i.urgencyTier] || '')}` : ''}</p>
+<p>${esc(i.publisher || i.source || '')}${i.published ? ` · <time datetime="${iso(i.published)}">${day(i.published)}</time>` : ''}${i.category ? ` · ${esc(i.category)}` : ''}${i.urgencyTier ? ` · ${esc(TIER_NAME[i.urgencyTier] || '')}` : ''}</p>
 ${i.impact || i.summary ? `<p>${esc(clip(i.impact || i.summary, 300))}</p>` : ''}</article></li>`).join('')}</ol>`;
 
 const itemListLd = (items = []) => ({
@@ -128,7 +128,7 @@ async function storyPage(slug) {
     ...(cat ? { articleSection: cat.name } : {}),
     ...(keywords.length ? { keywords: keywords.join(', ') } : {}),
     ...(i.entities?.length ? { about: i.entities.slice(0, 10).map((name) => ({ '@type': 'Thing', name })) } : {}),
-    ...(isHttp(i.url) ? { isBasedOn: i.url, citation: { '@type': 'CreativeWork', url: i.url, ...(i.source ? { publisher: { '@type': 'Organization', name: i.source } } : {}) } } : {}),
+    ...(isHttp(i.url) ? { isBasedOn: i.url, citation: { '@type': 'CreativeWork', url: i.url, ...((i.publisher || i.source) ? { publisher: { '@type': 'Organization', name: i.publisher || i.source } } : {}) } } : {}),
     ...(i.commentCount ? { commentCount: i.commentCount } : {}),
   };
 
@@ -138,7 +138,7 @@ async function storyPage(slug) {
 ${cat ? `<p><a href="/topic/${cat.slug}">${esc(cat.name)}</a>${tier ? ` · ${esc(tier)}` : ''}${i.signalScore != null ? ` · Signal ${esc(i.signalScore)}/100` : ''}</p>` : ''}
 <h1>${esc(i.title)}</h1>
 ${i.headline && i.headline !== i.title ? `<p>${esc(i.headline)}</p>` : ''}
-<p>${i.author ? `${esc(i.author)}, ` : ''}${esc(i.source || '')}${i.published ? ` · <time datetime="${iso(i.published)}">${day(i.published)}</time>` : ''}</p>
+<p>${i.author ? `${esc(i.author)}, ` : ''}${esc(i.publisher || i.source || '')}${i.published ? ` · <time datetime="${iso(i.published)}">${day(i.published)}</time>` : ''}</p>
 </header>
 ${section('Why it matters', i.impact)}
 ${i.summary && i.summary !== i.impact ? section('Summary', i.summary) : ''}
@@ -146,7 +146,7 @@ ${section('In plain English', i.industryLine)}
 ${section('Who this affects', i.whoCares)}
 ${i.updateType === 'escalation' ? section('What is new', i.whatIsNew) : ''}
 ${section('Analysis', i.analysis)}
-${isHttp(i.url) ? `<p>Source: <a href="${esc(i.url)}" rel="noopener">${esc(i.source || 'Original source')}</a>. This summary was produced by an automated pipeline and curated by editors; check the original source for full detail.</p>` : ''}
+${isHttp(i.url) ? `<p>Source: <a href="${esc(i.url)}" rel="noopener">${esc(i.publisher || i.source || 'Original source')}</a>. This summary was produced by an automated pipeline and curated by editors; check the original source for full detail.</p>` : ''}
 ${i.tags?.length ? `<p>Tags: ${i.tags.map((t) => `<a href="/search?tag=${encodeURIComponent(t)}">#${esc(t)}</a>`).join(' ')}</p>` : ''}
 </article>
 ${related.length ? `<aside><h2>Related stories</h2>${storyList(related)}</aside>` : ''}`;
@@ -191,7 +191,7 @@ ${b.criticalIntelligence?.length ? `<section><h2>Critical developments</h2>${lis
 ${b.emergingTrends?.length ? `<section><h2>Emerging trends</h2>${list(b.emergingTrends, (t) => `<li><strong>${esc(t.trend)}</strong>${t.evidence ? ` ${esc(t.evidence)}` : ''}</li>`)}</section>` : ''}
 ${b.crossDomainInsights?.length ? `<section><h2>Cross-domain insights</h2>${list(b.crossDomainInsights, (x) => `<li>${esc(x)}</li>`)}</section>` : ''}
 ${b.forwardWatchlist?.length ? `<section><h2>Watchlist</h2>${list(b.forwardWatchlist, (w) => `<li><strong>${esc(w.item)}</strong>${w.window ? ` (${esc(w.window)})` : ''}${w.why ? ` ${esc(w.why)}` : ''}</li>`)}</section>` : ''}
-${b.items?.length ? `<section><h2>Stories in this brief</h2>${list(b.items, (it) => `<li><strong>${esc(it.title)}</strong>${it.source ? ` (${esc(it.source)})` : ''}${it.impact ? ` ${esc(it.impact)}` : ''}${isHttp(it.url) ? ` <a href="${esc(it.url)}" rel="noopener">Source</a>` : ''}</li>`)}</section>` : ''}
+${b.items?.length ? `<section><h2>Stories in this brief</h2>${list(b.items, (it) => `<li><strong>${esc(it.title)}</strong>${(it.publisher || it.source) ? ` (${esc(it.publisher || it.source)})` : ''}${it.impact ? ` ${esc(it.impact)}` : ''}${isHttp(it.url) ? ` <a href="${esc(it.url)}" rel="noopener">Source</a>` : ''}</li>`)}</section>` : ''}
 ${b.watchToday ? `<section><h2>What to watch</h2>${paras(b.watchToday)}</section>` : ''}
 </article>`;
   return {

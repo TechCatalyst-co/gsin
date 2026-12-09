@@ -49,6 +49,16 @@ Future<void> openExternal(String url) async {
   await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
 }
 
+/// Opens the mail app addressed to [address]. False when no mail app took it.
+Future<bool> openEmail(String address, {String? subject}) async {
+  final uri = Uri(scheme: 'mailto', path: address, query: subject == null ? null : 'subject=${Uri.encodeComponent(subject)}');
+  try {
+    return await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    return false;
+  }
+}
+
 /// Where a story opens: its grouped story page when the radar gave it a key,
 /// else the single item.
 void openStory(BuildContext context, NewsItem item) {

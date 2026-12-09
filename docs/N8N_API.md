@@ -34,12 +34,17 @@ Upserts by `url`. Re-sending the same URL updates it, so every run can resend ev
 
 Body: one object, an array, or the Global SI Radar's envelope `{ kind: 'radar_breaking', push: {…}, 'app-items': [ …items ] }` (also `app_items` / `items`). Only the items are stored; the envelope's email and push fields belong to n8n.
 
+**Attribution and freshness (Google Play News policy).** A story must name its original publisher. A story whose `source` is an aggregator (`Google News`, `RSS`, empty) or whose `url` is a `news.google.com` link, and that has no `publisher`, is stored but left out of every public feed, permalink, RSS and sitemap until a later push adds `publisher`. Feed listings carry only the last 90 days (`FEED_MAX_AGE_DAYS`); older stories still open by direct link. Daily brief items accept the same `publisher`, `original_author` and `original_url` fields.
+
 | Field | Type | Required | Notes |
 | --- | --- | --- | --- |
 | `title` | string | **yes** | Headline as published. |
 | `url` | string | **yes** | `http(s)` only. The dedupe key. Alias: `link`. |
-| `source` | string | no | Publication name. Default `RSS`. |
-| `author` | string | no | Alias: `creator`. |
+| `original_url` | string | no | The publisher's own article link. When it is a safe `http(s)` URL it replaces `url` (and becomes the dedupe key), so readers never land on an aggregator link such as `news.google.com`. Alias: `originalUrl`. |
+| `source` | string | no | Publication name. |
+| `publisher` | string | **see note** | The original publisher, e.g. `Reuters`. Aliases: `original_publisher`, `source_name`. When `source` is an aggregator (`Google News`, `RSS`, empty), `source` is set to this. |
+| `publisher_url` | string | no | The publisher's home page (`http(s)` only; empty for Google News links). Stored as `publisherUrl`; the story page links the publisher name to it. |
+| `author` | string | no | The original article's author. Aliases: `original_author`, `creator`. |
 | `published` | ISO date / RFC 822 | no | Aliases: `pubDate`, `isoDate`, `published_at`. Defaults to ingest time on first insert. |
 | `category` | string | no | One desk per story; see list below. Unknown values still display with a neutral color. |
 | `tags` | string[] or comma string | no | Lower-cased, max 12. Power `#tag` pages and "Trending". |

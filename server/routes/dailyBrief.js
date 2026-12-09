@@ -1,4 +1,5 @@
 const express = require('express');
+const { isAggregatorSource } = require('../utils/visibility');
 const DailyBrief = require('../models/DailyBrief');
 const NewsItem = require('../models/NewsItem');
 const apiKey = require('../middleware/apiKey');
@@ -73,11 +74,17 @@ const dateOrUndefined = (v) => { const d = v ? new Date(v) : null; return d && !
 function mapItem(raw) {
   // Global SI sends `published` as a human label and `published_at` as ISO.
   const published = dateOrUndefined(raw.published_at) || dateOrUndefined(raw.published);
+  const original = typeof raw.original_url === 'string' && /^https?:\/\//i.test(raw.original_url) ? raw.original_url : undefined;
+  const publisher = raw.publisher || raw.original_publisher || raw.source_name || undefined;
   return {
     title: raw.title,
     headline: raw.headline,
-    url: raw.url,
-    source: raw.source || 'RSS',
+    url: original || raw.url,
+    // Name the original publisher rather than an aggregator feed.
+    source: publisher && isAggregatorSource(raw.source) ? publisher : (raw.source || publisher || 'RSS'),
+    publisher,
+    publisherUrl: typeof raw.publisher_url === 'string' && /^https?:\/\//i.test(raw.publisher_url) ? raw.publisher_url : undefined,
+    author: raw.original_author || raw.author || undefined,
     published,
     // The desk (domain) is what readers navigate by; the event type is `kind`.
     category: raw.domain || raw.category,

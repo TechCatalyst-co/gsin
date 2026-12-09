@@ -1,5 +1,6 @@
 const NewsItem = require('../models/NewsItem');
 const { slugFor, isSafeUrl } = require('./slug');
+const { isAggregatorSource } = require('./visibility');
 
 const str = (v, max = 20000) => (typeof v === 'string' && v.trim() ? v.trim().slice(0, max) : undefined);
 const num = (v, min, max) => {
@@ -23,8 +24,20 @@ const date = (v) => {
 // common aliases so an n8n RSS/LLM node can be wired with minimal mapping:
 //   link → url, pubDate/isoDate → published, image/thumbnail → imageUrl,
 //   description/contentSnippet → summary, why_it_matters → impact.
+//   original_url → url (the publisher's own link, preferred over an
+//   aggregator link such as news.google.com), publisher/original_publisher/
+//   source_name → publisher, publisher_url → publisherUrl (home page),
+//   original_author/creator → author.
 function normalizeItem(raw = {}) {
-  const url = raw.url || raw.link;
+  const linked = raw.url || raw.link;
+  const original = str(raw.original_url || raw.originalUrl, 2000);
+  const url = original && isSafeUrl(original) ? original : linked;
+  const publisher = str(raw.publisher || raw.original_publisher || raw.originalPublisher || raw.source_name || raw.sourceName, 120);
+  const publisherUrlRaw = str(raw.publisher_url || raw.publisherUrl, 2000);
+  const publisherUrl = publisherUrlRaw && isSafeUrl(publisherUrlRaw) ? publisherUrlRaw : undefined;
+  const sourceRaw = str(raw.source, 120);
+  // An aggregator label is not a publisher: name the publisher instead.
+  const source = publisher && isAggregatorSource(sourceRaw) ? publisher : sourceRaw;
   const publishedRaw = raw.published || raw.pubDate || raw.isoDate || raw.published_at;
   const published = publishedRaw ? new Date(publishedRaw) : undefined;
   const image = raw.imageUrl || raw.image || raw.thumbnail;
@@ -44,8 +57,10 @@ function normalizeItem(raw = {}) {
   return {
     title: str(raw.title, 500),
     url,
-    source: str(raw.source, 120) || 'RSS',
-    author: str(raw.author || raw.creator, 200),
+    source,
+    publisher,
+    publisherUrl,
+    author: str(raw.original_author || raw.originalAuthor || raw.author || raw.creator, 200),
     published: published && !Number.isNaN(published.getTime()) ? published : undefined,
     category: domain || eventType,
     kind: domain ? eventType : str(raw.kind, 80),

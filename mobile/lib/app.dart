@@ -11,6 +11,7 @@ import 'push/push_service.dart';
 import 'screens/alerts_screen.dart';
 import 'screens/account_screen.dart';
 import 'screens/change_password_screen.dart';
+import 'screens/contact_screen.dart';
 import 'screens/intelligence_screen.dart';
 import 'screens/login_screen.dart';
 import 'screens/newsroom_screen.dart';
@@ -169,6 +170,7 @@ class _GsinAppState extends State<GsinApp> with WidgetsBindingObserver {
       GoRoute(path: '/saved', builder: (context, state) => Scaffold(appBar: AppBar(title: const Text('Saved')), body: const SavedScreen())),
       GoRoute(path: '/newsroom', builder: (context, state) => const NewsroomScreen()),
       GoRoute(path: '/alerts', builder: (context, state) => const AlertsScreen()),
+      GoRoute(path: '/contact', builder: (context, state) => const ContactScreen()),
       // Radar folded into News; old links land there.
       GoRoute(path: '/radar', redirect: (context, state) => '/news'),
       ShellRoute(

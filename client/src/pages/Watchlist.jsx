@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api';
 import { BRAND } from '../brand';
 import { LabelChip } from '../components/Chips';
-import { storyPath, timeAgo } from '../format';
+import { publisherOf, storyPath, timeAgo } from '../format';
 import { useDocumentTitle } from './Home';
 import { STATIC_PAGES } from '../seoRoutes';
 
@@ -74,7 +74,7 @@ export default function Watchlist() {
                 <div className="body">
                   <div className="when"><span className="chip">Captured {timeAgo(it.capturedAt || it.published)}</span>{it.urgencyTier && <span>T{it.urgencyTier}</span>}<span className="count">dated event</span></div>
                   <div className="t"><Link to={storyPath(it)}>{it.title}</Link></div>
-                  <div className="src">{it.source} · {it.primarySource ? 'Verified primary source' : 'Reported'}</div>
+                  <div className="src">{publisherOf(it)} · {it.primarySource ? 'Verified primary source' : 'Reported'}</div>
                 </div>
               </li>
             ))}

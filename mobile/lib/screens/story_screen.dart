@@ -182,7 +182,7 @@ class _StoryBody extends StatelessWidget {
           ],
           const SizedBox(height: 12),
           Text(
-            '${item.author != null ? '${item.author}, ' : ''}${item.source}   ·   ${timeAgo(item.published)}',
+            '${item.author != null ? 'By ${item.author} · ' : ''}${item.source}   ·   ${timeAgo(item.published)}',
             style: reading(size: 13, color: p.slate),
           ),
           const SizedBox(height: 4),
@@ -315,7 +315,7 @@ class _VerifiedBlock extends StatelessWidget {
       Divider(color: p.line),
       const SizedBox(height: 6),
       Text(
-        '${item.primarySource ? 'Verified primary source' : 'Reported by'}: ${item.source}.${item.graded ? ' Summary lines are AI-generated.' : ''}',
+        '${item.primarySource ? 'Verified primary source' : 'Originally published by'}: ${item.source}${item.author != null ? ', written by ${item.author}' : ''}.${item.graded ? ' Summary lines are AI-generated.' : ''}',
         style: reading(size: 13, color: p.slate, height: 1.4),
       ),
       if (isSafeHttpUrl(item.url)) ...[
@@ -326,6 +326,12 @@ class _VerifiedBlock extends StatelessWidget {
           label: const Text('Read the original source'),
         ),
       ],
+      if (isSafeHttpUrl(item.publisherUrl) && item.source.isNotEmpty)
+        TextButton(
+          style: TextButton.styleFrom(padding: EdgeInsets.zero),
+          onPressed: () => openExternal(item.publisherUrl!),
+          child: Text('Visit ${item.source}', overflow: TextOverflow.ellipsis),
+        ),
     ]);
   }
 }

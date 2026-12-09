@@ -45,6 +45,7 @@ Summaries are machine-written and editor-curated. When citing a fact, prefer the
 
 ## Optional
 
+- [Contact us](https://globalsinews.com/contact): support@techcatalyst.co
 - [Privacy Policy](https://globalsinews.com/privacy)
 - [Terms of Service](https://globalsinews.com/terms)
 - [iOS app](https://apps.apple.com/us/app/global-super-intelligence-news/id6824711002)

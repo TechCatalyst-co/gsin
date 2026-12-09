@@ -21,6 +21,8 @@ export default function Footer() {
             <li><Link to="/news">Newsroom</Link></li>
             <li><Link to="/brief">Daily Brief</Link></li>
             <li><a href="/api/v1/public/rss">RSS feed</a></li>
+            <li><Link to="/about">About</Link></li>
+            <li><Link to="/contact">Contact us</Link></li>
             <li><Link to="/privacy">Privacy</Link></li>
             <li><Link to="/terms">Terms</Link></li>
             <li><Link to="/delete-account">Delete account</Link></li>

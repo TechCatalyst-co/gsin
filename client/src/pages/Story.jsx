@@ -8,7 +8,7 @@ import BookmarkButton from '../components/BookmarkButton';
 import CommentsPanel from '../components/Comments';
 import AdSlot from '../components/AdSlot';
 import { StoryRow } from '../components/Story';
-import { longDate, storyPath, timeAgo } from '../format';
+import { longDate, publisherOf, storyPath, timeAgo } from '../format';
 import { isSafeHttpUrl } from '../url';
 import { useDocumentTitle } from './Home';
 import { SkeletonStory } from '../components/Skeleton';
@@ -67,7 +67,7 @@ export default function Story() {
           <h1 className="story-title">{item.title}</h1>
           {item.headline && item.headline !== item.title && <p className="story-dek">{item.headline}</p>}
           <div className="story-byline">
-            <span>{item.author ? `${item.author}, ` : ''}{item.source}</span>
+            <span>{item.author ? `By ${item.author} · ` : ''}{publisherOf(item)}</span>
             <time dateTime={item.published}>{longDate(item.published)}</time>
             {mins > 0 && <span>{mins} min read</span>}
           </div>
@@ -108,7 +108,7 @@ export default function Story() {
           {!item.impact && !item.industryLine && item.summary == null && <p className="muted">No summary yet.</p>}
 
           <p className="story-source">
-            {item.primarySource ? 'Verified primary source: ' : 'Reported by '}{item.source}, {longDate(item.published)}.
+            {item.primarySource ? 'Verified primary source: ' : 'Originally published by '}{isSafeHttpUrl(item.publisherUrl) ? <a href={item.publisherUrl} target="_blank" rel="noopener noreferrer">{publisherOf(item)}</a> : publisherOf(item)}{item.author ? `, written by ${item.author}` : ''}, {longDate(item.published)}.
             {graded && ' Summary lines are AI-generated. '}
             {graded && <Link to="/about">How stories are graded</Link>}
           </p>
@@ -127,7 +127,7 @@ export default function Story() {
               {captures.map((c) => (
                 <Link key={c._id} to={storyPath(c)}>
                   {c.title}
-                  <small>{c.source} · {c.updateType === 'echo' ? 'repeat coverage' : c.updateType || 'capture'} · {timeAgo(c.published)}</small>
+                  <small>{publisherOf(c)} · {c.updateType === 'echo' ? 'repeat coverage' : c.updateType || 'capture'} · {timeAgo(c.published)}</small>
                 </Link>
               ))}
             </section>
