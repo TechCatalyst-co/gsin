@@ -9,6 +9,14 @@ abstract class Brand {
   static const description =
       'A graded feed of artificial intelligence and the path to superintelligence, swept from primary sources every 30 minutes.';
 
+  /// Reader contact (Google Play News policy: an in-app contact page).
+  static const supportEmail = 'support@techcatalyst.co';
+
+  /// The publisher. Mirrors OPERATOR in client/src/brand.js.
+  static const operatorName = 'Sirlopu Technology Services, LLC';
+  static const operatorDba = 'TechCatalyst';
+  static const operatorWebsite = 'https://www.techcatalyst.co';
+
   /// Sources the radar sweeps. The live strip replaces this with the API's
   /// `source_count` once it has loaded.
   static const sourceCount = 44;

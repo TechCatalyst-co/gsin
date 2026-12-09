@@ -7,6 +7,7 @@ class NewsItem {
     required this.title,
     required this.url,
     required this.source,
+    this.publisherUrl,
     this.author,
     this.published,
     this.capturedAt,
@@ -47,7 +48,16 @@ class NewsItem {
   final String? slug;
   final String title;
   final String url;
+
+  /// The original publisher, for attribution. The API's `publisher` (set when
+  /// n8n read the story through an aggregator such as Google News) wins over
+  /// its `source`.
   final String source;
+
+  /// The publisher's home page, when n8n knows it (empty for Google News).
+  final String? publisherUrl;
+
+  /// The original article's author, when the publisher names one.
   final String? author;
   final DateTime? published;
 
@@ -128,6 +138,7 @@ class NewsItem {
         title: title,
         url: url,
         source: source,
+        publisherUrl: publisherUrl,
         author: author,
         published: published,
         capturedAt: capturedAt,
@@ -169,8 +180,9 @@ class NewsItem {
         slug: j['slug'] as String?,
         title: (j['title'] as String?) ?? '',
         url: (j['url'] as String?) ?? '',
-        source: (j['source'] as String?) ?? 'RSS',
-        author: j['author'] as String?,
+        source: _publisher(j) ?? '',
+        publisherUrl: _blank(j['publisherUrl']),
+        author: _blank(j['author']),
         published: _date(j['published']),
         capturedAt: _date(j['capturedAt']),
         category: j['category'] as String?,
@@ -213,6 +225,11 @@ class NewsItem {
 }
 
 DateTime? _date(dynamic v) => v is String ? DateTime.tryParse(v)?.toLocal() : null;
+
+String? _blank(dynamic v) => v is String && v.trim().isNotEmpty ? v.trim() : null;
+
+/// `publisher`, else `source`.
+String? _publisher(Map<String, dynamic> j) => _blank(j['publisher']) ?? _blank(j['source']);
 int? _int(dynamic v) => v is num ? v.round() : (v is String ? int.tryParse(v) : null);
 List<String> _strings(dynamic v) => ((v as List?) ?? const []).whereType<String>().toList();
 Map<String, dynamic>? _map(dynamic v) => v is Map<String, dynamic> ? v : null;
@@ -256,6 +273,7 @@ class BriefItem {
     this.impact,
     this.category,
     this.source,
+    this.author,
     this.urgent = false,
     this.commentCount = 0,
     this.urgencyTier,
@@ -271,7 +289,9 @@ class BriefItem {
   final String? headline;
   final String? impact;
   final String? category;
+  /// The original publisher (`publisher`, else `source`).
   final String? source;
+  final String? author;
   final bool urgent;
   final int commentCount;
   final int? urgencyTier;
@@ -287,7 +307,8 @@ class BriefItem {
         headline: j['headline'] as String?,
         impact: j['impact'] as String?,
         category: j['category'] as String?,
-        source: j['source'] as String?,
+        source: _publisher(j),
+        author: _blank(j['author']),
         urgent: (j['urgent'] as bool?) ?? false,
         commentCount: _int(j['commentCount']) ?? 0,
         urgencyTier: _int(j['urgencyTier']),

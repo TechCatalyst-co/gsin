@@ -9,6 +9,12 @@ const newsItemSchema = new mongoose.Schema(
     // Human-readable, unique permalink segment derived from the title.
     slug: { type: String, unique: true, sparse: true, index: true },
     source: { type: String, default: 'RSS' },
+    // The original publisher (e.g. "Reuters") when `source` is an aggregator
+    // feed. Stories with neither are kept out of public listings
+    // (utils/visibility.js).
+    publisher: { type: String, trim: true },
+    // The publisher's home page (n8n leaves it empty for Google News links).
+    publisherUrl: { type: String, trim: true },
     author: { type: String, trim: true },
     published: { type: Date, required: true, index: true },
     category: { type: String, index: true },

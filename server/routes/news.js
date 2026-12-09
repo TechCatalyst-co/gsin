@@ -8,6 +8,7 @@ const { capabilitiesFor } = require('../utils/capabilities');
 const { normalizeItem, isValid, upsertNewsItems } = require('../utils/ingest');
 const { alertBreaking, buildBriefMessage } = require('../utils/push');
 const DailyBrief = require('../models/DailyBrief');
+const { publicFilter, freshSince, isAttributed } = require('../utils/visibility');
 
 const SOURCE_COUNT = parseInt(process.env.RADAR_SOURCE_COUNT, 10) || 44;
 
@@ -62,8 +63,11 @@ router.get('/', readLimiter, optionalAuth, async (req, res) => {
     const caps = capabilitiesFor(req.user);
     const { category, domain, tier, horizon, tag, urgent, featured, search, since, hours, sort = 'latest', page = 1, limit = 30 } = req.query;
 
-    const filter = {};
-    if (!caps.curate || req.query.includeHidden !== 'true') filter.hidden = { $ne: true };
+    // Readers get the public filter (attributed, under 90 days old). Staff can
+    // ask for everything, hidden and unattributed stories included.
+    const staffView = caps.curate && req.query.includeHidden === 'true';
+    const filter = staffView ? {} : publicFilter();
+    const lowerBound = (d) => (staffView ? d : freshSince(d));
     // `domain` is the Global SI name for the desk; several may be passed.
     const desks = [].concat(category || [], domain || []).filter(Boolean);
     if (desks.length === 1) filter.category = desks[0];
@@ -73,13 +77,13 @@ router.get('/', readLimiter, optionalAuth, async (req, res) => {
     if (maxTier >= 1 && maxTier <= 4) filter.urgencyTier = { $lte: maxTier };
     if (horizon) filter.horizon = String(horizon);
     const hrs = parseInt(hours, 10);
-    if (hrs > 0) filter.published = { $gte: new Date(Date.now() - hrs * 3600 * 1000) };
+    if (hrs > 0) filter.published = { $gte: lowerBound(new Date(Date.now() - hrs * 3600 * 1000)) };
     if (tag) filter.tags = String(tag).toLowerCase();
     if (urgent === 'true') filter.urgent = true;
     if (featured === 'true') filter.featured = true;
     if (since) {
       const d = new Date(since);
-      if (!Number.isNaN(d.getTime())) filter.published = { $gte: d };
+      if (!Number.isNaN(d.getTime())) filter.published = { $gte: lowerBound(d) };
     }
     if (search) {
       const rx = new RegExp(escapeRx(search), 'i');
@@ -115,7 +119,7 @@ router.get('/', readLimiter, optionalAuth, async (req, res) => {
 router.get('/front-page', readLimiter, optionalAuth, async (req, res) => {
   try {
     const caps = capabilitiesFor(req.user);
-    const visible = { hidden: { $ne: true } };
+    const visible = publicFilter();
     const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
     const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
@@ -151,7 +155,7 @@ router.get('/front-page', readLimiter, optionalAuth, async (req, res) => {
 router.get('/status', readLimiter, async (_req, res) => {
   try {
     const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
-    const visible = { hidden: { $ne: true } };
+    const visible = publicFilter();
     const [last, stories24h, breaking24h, latestBrief] = await Promise.all([
       NewsItem.findOne(visible).sort({ capturedAt: -1, createdAt: -1 }).select('capturedAt createdAt').lean(),
       NewsItem.countDocuments({ ...visible, published: { $gte: dayAgo }, $or: [{ urgencyTier: { $lte: 3 } }, { urgencyTier: null }] }),
@@ -180,7 +184,7 @@ router.get('/story/:storyKey', readLimiter, optionalAuth, async (req, res) => {
   try {
     const caps = capabilitiesFor(req.user);
     const key = String(req.params.storyKey || '').slice(0, 200);
-    const captures = await NewsItem.find({ storyKey: key, hidden: { $ne: true } })
+    const captures = await NewsItem.find({ ...publicFilter({ fresh: false }), storyKey: key })
       .sort({ primarySource: -1, signalScore: -1, published: -1 })
       .limit(20)
       .lean();
@@ -197,7 +201,7 @@ router.get('/story/:storyKey', readLimiter, optionalAuth, async (req, res) => {
 router.get('/categories', readLimiter, async (_req, res) => {
   try {
     const categories = await NewsItem.aggregate([
-      { $match: { hidden: { $ne: true }, category: { $nin: [null, ''] } } },
+      { $match: { ...publicFilter(), category: { $nin: [null, ''] } } },
       { $group: { _id: '$category', count: { $sum: 1 } } },
       { $sort: { count: -1 } },
     ]).then((rows) => rows.map((r) => ({ category: r._id, count: r.count })));
@@ -214,7 +218,7 @@ router.get('/tags', readLimiter, async (_req, res) => {
   try {
     const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
     const tags = await NewsItem.aggregate([
-      { $match: { hidden: { $ne: true }, published: { $gte: weekAgo } } },
+      { $match: { ...publicFilter(), published: { $gte: weekAgo } } },
       { $unwind: '$tags' },
       { $group: { _id: '$tags', count: { $sum: 1 } } },
       { $sort: { count: -1 } },
@@ -236,7 +240,7 @@ router.get('/alerts', readLimiter, async (req, res) => {
   try {
     const limit = Math.min(60, Math.max(1, parseInt(req.query.limit, 10) || 30));
     const [stories, briefs] = await Promise.all([
-      NewsItem.find({ alertedAt: { $ne: null }, hidden: { $ne: true } })
+      NewsItem.find({ ...publicFilter({ fresh: false }), alertedAt: { $ne: null } })
         .sort({ alertedAt: -1 })
         .limit(limit)
         .select('title headline summary slug category alertedAt')
@@ -278,9 +282,9 @@ router.get('/:idOrSlug', readLimiter, optionalAuth, async (req, res) => {
     const { idOrSlug } = req.params;
     const query = mongoose.isValidObjectId(idOrSlug) ? { _id: idOrSlug } : { slug: idOrSlug };
     const item = await NewsItem.findOne(query).lean();
-    if (!item || (item.hidden && !caps.curate)) return res.status(404).json({ error: 'Story not found' });
+    if (!item || ((item.hidden || !isAttributed(item)) && !caps.curate)) return res.status(404).json({ error: 'Story not found' });
 
-    const relatedFilter = { _id: { $ne: item._id }, hidden: { $ne: true } };
+    const relatedFilter = { ...publicFilter(), _id: { $ne: item._id } };
     if (item.tags?.length) relatedFilter.$or = [{ tags: { $in: item.tags } }, { category: item.category }];
     else if (item.category) relatedFilter.category = item.category;
     const related = await NewsItem.find(relatedFilter).sort({ published: -1 }).limit(4).lean();

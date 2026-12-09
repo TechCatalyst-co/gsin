@@ -92,4 +92,27 @@ void main() {
     expect(s.breaking24h, 3);
     expect(s.lastCaptureAt, isNotNull);
   });
+
+  test('the original publisher and author are shown for attribution', () {
+    final viaAggregator = NewsItem.fromJson({
+      '_id': 'g1',
+      'title': 'Story',
+      'url': 'https://www.reuters.com/a',
+      'source': 'Google News',
+      'publisher': 'Reuters',
+      'publisherUrl': 'https://www.reuters.com',
+      'author': 'Jane Doe',
+    });
+    expect(viaAggregator.source, 'Reuters');
+    expect(viaAggregator.publisherUrl, 'https://www.reuters.com');
+    expect(viaAggregator.author, 'Jane Doe');
+
+    final direct = NewsItem.fromJson({'_id': 'd1', 'title': 'Story', 'url': 'https://x.com', 'source': 'SecurityWeek', 'author': ' '});
+    expect(direct.source, 'SecurityWeek');
+    expect(direct.author, isNull);
+
+    final brief = BriefItem.fromJson({'title': 'B', 'url': 'https://x.com', 'source': 'Google News', 'publisher': 'The Record', 'author': 'A. Writer'});
+    expect(brief.source, 'The Record');
+    expect(brief.author, 'A. Writer');
+  });
 }

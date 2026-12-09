@@ -535,7 +535,14 @@ class _BriefRow extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 6),
                 child: Row(children: [
-                  if (item.source != null) Text(item.source!, style: reading(size: 12.5, color: p.slate)),
+                  if (item.source != null)
+                    Flexible(
+                      child: Text(
+                        'Source: ${item.source}${item.author != null ? ', by ${item.author}' : ''}',
+                        overflow: TextOverflow.ellipsis,
+                        style: reading(size: 12.5, color: p.slate),
+                      ),
+                    ),
                   const Spacer(),
                   if (item.slug != null && item.commentCount > 0) Text('${item.commentCount} comments', style: reading(size: 12.5, color: p.slate)),
                 ]),

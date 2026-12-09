@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api';
 import { BRAND, domainShort } from '../brand';
+import { publisherOf } from '../format';
 import { LabelChip } from '../components/Chips';
 import { ConfidenceRing } from '../components/Signal';
 import BriefCalendar from '../components/BriefCalendar';
@@ -181,6 +182,7 @@ function BriefItems({ items }) {
             {i.slug ? <Link to={`/story/${i.slug}`}>{i.title}</Link> : <a href={i.url} target="_blank" rel="noopener noreferrer">{i.title}</a>}
           </h3>
           {i.headline && i.headline !== i.title && <p className="brief-item-dek">{i.headline}</p>}
+          {publisherOf(i) && <p className="brief-item-src small muted">Source: {publisherOf(i)}{i.author ? `, by ${i.author}` : ''}</p>}
           {i.impact && <p className="brief-item-why"><strong>Why it matters.</strong> {i.impact}</p>}
           {i.slug && i.commentCount > 0 && <Link className="small" to={`/story/${i.slug}#disc`}>{i.commentCount} comments</Link>}
         </li>

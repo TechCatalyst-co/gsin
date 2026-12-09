@@ -4,6 +4,7 @@ const User = require('../models/User');
 const NewsItem = require('../models/NewsItem');
 const requireAuth = require('../middleware/auth');
 const { capabilitiesFor } = require('../utils/capabilities');
+const { publicFilter } = require('../utils/visibility');
 const { serialize } = require('./news');
 
 // Reader personalization: bookmarks ("Saved") and followed categories ("For you").
@@ -77,7 +78,7 @@ router.get('/feed', async (req, res) => {
     const caps = capabilitiesFor(req.user);
     const cats = req.user.followedCategories || [];
     if (!cats.length) return res.json({ items: [], followedCategories: [] });
-    const items = await NewsItem.find({ category: { $in: cats }, hidden: { $ne: true } })
+    const items = await NewsItem.find({ ...publicFilter(), category: { $in: cats } })
       .sort({ published: -1 }).limit(50).lean();
     res.json({ items: items.map((i) => serialize(i, caps)), followedCategories: cats });
   } catch (err) {

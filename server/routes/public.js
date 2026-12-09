@@ -4,6 +4,7 @@ const NewsItem = require('../models/NewsItem');
 const DailyBrief = require('../models/DailyBrief');
 const { publicLimiter } = require('../middleware/rateLimit');
 const { BRAND } = require('../utils/brand');
+const { publicFilter } = require('../utils/visibility');
 
 const router = express.Router();
 
@@ -28,7 +29,7 @@ router.get('/news/:idOrSlug/preview', publicLimiter, async (req, res) => {
   try {
     const { idOrSlug } = req.params;
     const query = mongoose.isValidObjectId(idOrSlug) ? { _id: idOrSlug } : { slug: idOrSlug };
-    const item = await NewsItem.findOne({ ...query, hidden: { $ne: true } }).lean();
+    const item = await NewsItem.findOne({ ...publicFilter({ fresh: false }), ...query }).lean();
     if (!item) return res.status(404).json({ error: 'Story not found' });
     res.set('Cache-Control', 'public, max-age=300');
     res.json({
@@ -39,7 +40,8 @@ router.get('/news/:idOrSlug/preview', publicLimiter, async (req, res) => {
       excerpt: excerpt(item.summary || item.impact || item.headline),
       imageUrl: item.imageUrl || null,
       category: item.category || null,
-      sourceName: item.source || 'RSS',
+      sourceName: item.publisher || item.source || null,
+      author: item.author || null,
       published: item.published || null,
     });
   } catch (err) {
@@ -51,7 +53,7 @@ router.get('/news/:idOrSlug/preview', publicLimiter, async (req, res) => {
 // GET /api/public/rss[?category=] — RSS 2.0 feed of the latest 50 stories.
 router.get('/rss', publicLimiter, async (req, res) => {
   try {
-    const filter = { hidden: { $ne: true } };
+    const filter = publicFilter();
     if (req.query.category) filter.category = String(req.query.category);
     const items = await NewsItem.find(filter).sort({ published: -1 }).limit(50).lean();
     const base = siteUrl();
@@ -90,7 +92,7 @@ const TOPIC_SLUGS = [
 const STATIC_PATHS = [
   ['/', 'hourly', '1.0'], ['/news', 'always', '1.0'], ['/intelligence', 'hourly', '0.9'],
   ['/research', 'hourly', '0.8'], ['/watchlist', 'hourly', '0.7'], ['/about', 'monthly', '0.5'],
-  ['/privacy', 'yearly', '0.2'], ['/terms', 'yearly', '0.2'],
+  ['/contact', 'monthly', '0.4'], ['/privacy', 'yearly', '0.2'], ['/terms', 'yearly', '0.2'],
 ];
 const urlTag = (loc, { lastmod, changefreq, priority } = {}) =>
   `<url><loc>${xml(loc)}</loc>${lastmod ? `<lastmod>${new Date(lastmod).toISOString()}</lastmod>` : ''}${changefreq ? `<changefreq>${changefreq}</changefreq>` : ''}${priority ? `<priority>${priority}</priority>` : ''}</url>`;
@@ -100,7 +102,7 @@ const urlTag = (loc, { lastmod, changefreq, priority } = {}) =>
 router.get('/sitemap.xml', publicLimiter, async (_req, res) => {
   try {
     const [items, briefs] = await Promise.all([
-      NewsItem.find({ hidden: { $ne: true }, slug: { $exists: true, $ne: null } })
+      NewsItem.find({ ...publicFilter({ fresh: false }), slug: { $exists: true, $ne: null } })
         .sort({ published: -1 }).limit(45000).select('slug updatedAt published').lean(),
       DailyBrief.find().sort({ briefingDate: -1 }).limit(2000).select('briefingDate briefType updatedAt').lean(),
     ]);
@@ -127,7 +129,7 @@ ${items.map((i) => urlTag(`${base}/story/${i.slug}`, { lastmod: i.updatedAt || i
 router.get('/news-sitemap.xml', publicLimiter, async (_req, res) => {
   try {
     const since = new Date(Date.now() - 48 * 3600 * 1000);
-    const items = await NewsItem.find({ hidden: { $ne: true }, slug: { $exists: true, $ne: null }, published: { $gte: since } })
+    const items = await NewsItem.find({ ...publicFilter(), slug: { $exists: true, $ne: null }, published: { $gte: since } })
       .sort({ published: -1 }).limit(1000).select('slug title published tags category').lean();
     const base = siteUrl();
     const body = `<?xml version="1.0" encoding="UTF-8"?>
@@ -149,7 +151,7 @@ const md = (s) => String(s ?? '').replace(/\r/g, '').trim();
 router.get('/llms-full.txt', publicLimiter, async (_req, res) => {
   try {
     const [items, morning, evening] = await Promise.all([
-      NewsItem.find({ hidden: { $ne: true } }).sort({ published: -1 }).limit(100).lean(),
+      NewsItem.find(publicFilter()).sort({ published: -1 }).limit(100).lean(),
       DailyBrief.findOne({ briefType: 'morning' }).sort({ briefingDate: -1 }).lean(),
       DailyBrief.findOne({ briefType: 'evening' }).sort({ briefingDate: -1 }).lean(),
     ]);
@@ -170,7 +172,7 @@ router.get('/llms-full.txt', publicLimiter, async (_req, res) => {
       const lines = [`### ${md(i.title)}`, ''];
       const facts = [
         `Published: ${new Date(i.published).toISOString()}`,
-        i.source && `Source: ${md(i.source)}${i.url ? ` (${i.url})` : ''}`,
+        (i.publisher || i.source) && `Source: ${md(i.publisher || i.source)}${i.author ? `, by ${md(i.author)}` : ''}${i.url ? ` (${i.url})` : ''}`,
         i.category && `Topic: ${md(i.category)}`,
         i.urgencyTier && `Tier: ${i.urgencyTier} ${tierName[i.urgencyTier] || ''}`.trim(),
         i.signalScore != null && `Signal score: ${i.signalScore}/100`,

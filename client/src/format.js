@@ -18,3 +18,7 @@ export function longDate(d) {
 }
 
 export const storyPath = (item) => `/story/${item.slug || item._id}`;
+
+// The original publisher, for attribution. n8n sends `publisher` when the
+// feed it read from was an aggregator; otherwise `source` is the outlet.
+export const publisherOf = (item) => item?.publisher || item?.source || '';
